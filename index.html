@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Mi Hogar S.A.C. - Prototipo v2</title>
+    <style>
+        :root {
+            --primary: #0056b3;
+            --secondary: #6c757d;
+            --success: #28a745;
+            --danger: #dc3545;
+            --light: #f8f9fa;
+            --warning: #ffc107;
+        }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background-color: #f4f4f4; }
+        
+        /* Layout */
+        .container { max-width: 1200px; margin: 20px auto; background: white; padding: 20px; box-shadow: 0 0 10px rgba(0,0,0,0.1); border-radius: 8px; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary); padding-bottom: 10px; margin-bottom: 20px; }
+        .nav-buttons button { padding: 10px 20px; cursor: pointer; border: none; background: var(--secondary); color: white; border-radius: 4px; }
+        .nav-buttons button.active { background: var(--primary); }
+
+        /* Login Screen */
+        #login-screen { max-width: 400px; margin: 100px auto; text-align: center; }
+        .form-group { margin-bottom: 15px; text-align: left; }
+        .form-group label { display: block; margin-bottom: 5px; }
+        .form-group input { width: 100%; padding: 8px; box-sizing: border-box; }
+        
+        /* POS Screen */
+        .pos-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+        .product-search { display: flex; gap: 10px; margin-bottom: 15px; }
+        .product-search input { flex: 1; padding: 10px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: var(--light); }
+        
+        .totals-box { background: var(--light); padding: 20px; border-radius: 8px; text-align: right; }
+        .totals-box h2 { color: var(--success); margin: 0; font-size: 2em; }
+        .btn-large { width: 100%; padding: 15px; background: var(--success); color: white; border: none; font-size: 1.2em; cursor: pointer; margin-top: 10px; border-radius: 4px; }
+
+        /* Inventory Screen & Form */
+        .inventory-layout { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+        .add-product-form { background: #e9ecef; padding: 15px; border-radius: 8px; height: fit-content; }
+        .add-product-form h3 { margin-top: 0; color: var(--primary); }
+        .add-product-form input { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .btn-add { background: var(--primary); color: white; width: 100%; padding: 10px; border: none; cursor: pointer; border-radius: 4px; font-weight: bold; }
+        .btn-delete { background: var(--danger); color: white; border: none; padding: 5px 10px; cursor: pointer; border-radius: 4px; }
+        
+        .low-stock { color: var(--danger); font-weight: bold; background-color: #fff0f0; }
+
+        /* Utilities */
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="container">
+        <h2 style="color: var(--primary);">Mi Hogar S.A.C.</h2>
+        <p>Sistema de Ventas e Inventario</p>
+        <div class="form-group">
+            <label>Usuario</label>
+            <input type="text" id="username" placeholder="admin">
+        </div>
+        <div class="form-group">
+            <label>Contraseña</label>
+            <input type="password" id="password" placeholder="1234">
+        </div>
+        <button onclick="login()" class="btn-large" style="background: var(--primary);">Ingresar</button>
+        <p style="font-size: 0.8em; color: gray;">(Use admin / 1234)</p>
+    </div>
+
+    <div id="main-system" class="container hidden">
+        <div class="header">
+            <div>
+                <h1 style="margin:0;">Mi Hogar S.A.C.</h1>
+                <small id="user-display">Usuario: Administrador</small>
+            </div>
+            <div class="nav-buttons">
+                <button onclick="showScreen('pos')" id="btn-pos" class="active">Punto de Venta</button>
+                <button onclick="showScreen('inventory')" id="btn-inv">Inventario</button>
+                <button onclick="logout()" style="background: var(--danger);">Cerrar Sesión</button>
+            </div>
+        </div>
+
+        <div id="screen-pos">
+            <div class="pos-grid">
+                <div>
+                    <div class="product-search">
+                        <input type="text" id="search-input" placeholder="Escanear código o buscar producto (Enter)..." onkeypress="handleSearch(event)">
+                        <button onclick="searchProduct()" style="padding: 0 20px; background: var(--primary); color: white; border: none;">Buscar</button>
+                    </div>
+                    <div id="search-results" style="margin-bottom: 10px; color: var(--secondary);"></div>
+                    <table id="cart-table">
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Producto</th>
+                                <th>Precio Unit.</th>
+                                <th>Cant.</th>
+                                <th>Subtotal</th>
+                                <th>Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cart-body"></tbody>
+                    </table>
+                </div>
+                <div>
+                    <div class="totals-box">
+                        <p>Subtotal: S/ <span id="lbl-subtotal">0.00</span></p>
+                        <p>IGV (18%): S/ <span id="lbl-igv">0.00</span></p>
+                        <hr>
+                        <h3>TOTAL: S/ <span id="lbl-total">0.00</span></h3>
+                        <button onclick="finalizarVenta()" class="btn-large">COBRAR</button>
+                        <button onclick="limpiarCarrito()" style="margin-top: 10px; width: 100%; padding: 10px; border: 1px solid #ccc; background: white; cursor: pointer;">Cancelar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="screen-inventory" class="hidden">
+            <h2>Gestión de Inventario</h2>
+            
+            <div class="inventory-layout">
+                <div class="add-product-form">
+                    <h3>Nuevo Producto</h3>
+                    <div class="form-group">
+                        <label>Código:</label>
+                        <input type="text" id="new-code" placeholder="Ej: P010">
+                    </div>
+                    <div class="form-group">
+                        <label>Nombre:</label>
+                        <input type="text" id="new-name" placeholder="Ej: Aceite 1L">
+                    </div>
+                    <div class="form-group">
+                        <label>Precio (S/):</label>
+                        <input type="number" id="new-price" step="0.10" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label>Stock Inicial:</label>
+                        <input type="number" id="new-stock" placeholder="0">
+                    </div>
+                    <button onclick="addNewProduct()" class="btn-add">Guardar Producto</button>
+                </div>
+
+                <div>
+                    <input type="text" id="inv-search" placeholder="Buscar producto..." onkeyup="renderInventory()" style="width: 100%; padding: 10px; margin-bottom: 15px; box-sizing: border-box;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Producto</th>
+                                <th>Precio</th>
+                                <th>Stock</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-body">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- BASE DE DATOS LOCAL ---
+        let inventory = [
+            { code: "P001", name: "Arroz Costeño 1kg", price: 4.80, stock: 50 },
+            { code: "P002", name: "Azúcar Rubia 1kg", price: 3.50, stock: 30 },
+            { code: "P003", name: "Aceite Primor 1L", price: 11.00, stock: 15 },
+            { code: "P004", name: "Leche Gloria Azul", price: 4.20, stock: 5 }, 
+            { code: "P005", name: "Fideos Don Vittorio", price: 3.20, stock: 40 },
+            { code: "P006", name: "Detergente Bolívar", price: 15.50, stock: 8 }
+        ];
+
+        let cart = [];
+
+        // --- FUNCIONES NUEVAS: GESTIÓN DE PRODUCTOS (CRUD) ---
+
+        // RF14: Crear producto
+        function addNewProduct() {
+            // 1. Obtener valores
+            const code = document.getElementById('new-code').value.trim();
+            const name = document.getElementById('new-name').value.trim();
+            const price = parseFloat(document.getElementById('new-price').value);
+            const stock = parseInt(document.getElementById('new-stock').value);
+
+            // 2. Validaciones básicas
+            if(!code || !name || isNaN(price) || isNaN(stock)) {
+                alert("Por favor complete todos los campos correctamente.");
+                return;
+            }
+
+            // 3. Validar código único
+            const exists = inventory.find(p => p.code === code);
+            if(exists) {
+                alert("Error: El código '" + code + "' ya existe en el inventario.");
+                return;
+            }
+
+            // 4. Agregar al array
+            inventory.push({ code, name, price, stock });
+            
+            // 5. Feedback y limpieza
+            alert("Producto agregado correctamente.");
+            renderInventory();
+            
+            // Limpiar formulario
+            document.getElementById('new-code').value = "";
+            document.getElementById('new-name').value = "";
+            document.getElementById('new-price').value = "";
+            document.getElementById('new-stock').value = "";
+        }
+
+        // RF14: Eliminar producto
+        function deleteProduct(code) {
+            const product = inventory.find(p => p.code === code);
+            
+            // Confirmación de seguridad (RNF11 Auditoría visual)
+            if(confirm(`¿Estás seguro de eliminar "${product.name}" del sistema?\nEsta acción no se puede deshacer.`)) {
+                // Filtrar el array para quitar el elemento
+                inventory = inventory.filter(p => p.code !== code);
+                renderInventory();
+            }
+        }
+
+        // --- FUNCIONES DEL SISTEMA EXISTENTE ---
+
+        function login() {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+            if(user === 'admin' && pass === '1234') {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('main-system').classList.remove('hidden');
+                renderInventory();
+            } else { alert("Credenciales incorrectas"); }
+        }
+
+        function logout() { location.reload(); }
+
+        function showScreen(screen) {
+            document.getElementById('screen-pos').classList.add('hidden');
+            document.getElementById('screen-inventory').classList.add('hidden');
+            document.getElementById('btn-pos').classList.remove('active');
+            document.getElementById('btn-inv').classList.remove('active');
+
+            if(screen === 'pos') {
+                document.getElementById('screen-pos').classList.remove('hidden');
+                document.getElementById('btn-pos').classList.add('active');
+                document.getElementById('search-input').focus();
+            } else {
+                document.getElementById('screen-inventory').classList.remove('hidden');
+                document.getElementById('btn-inv').classList.add('active');
+                renderInventory();
+            }
+        }
+
+        function handleSearch(e) { if(e.key === 'Enter') searchProduct(); }
+
+        function searchProduct() {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            const product = inventory.find(p => p.code.toLowerCase() === query || p.name.toLowerCase().includes(query));
+            if(product) {
+                addToCart(product);
+                document.getElementById('search-input').value = "";
+                document.getElementById('search-results').innerText = `Agregado: ${product.name}`;
+            } else { alert("Producto no encontrado"); }
+        }
+
+        function addToCart(product) {
+            const existingItem = cart.find(item => item.code === product.code);
+            if(existingItem) {
+                if(existingItem.qty + 1 > product.stock) { alert("¡Stock insuficiente!"); return; }
+                existingItem.qty++;
+            } else {
+                 if(product.stock < 1) { alert("¡Producto sin stock!"); return; }
+                cart.push({ ...product, qty: 1 });
+            }
+            updateCartTable();
+        }
+
+        function removeFromCart(code) {
+            cart = cart.filter(item => item.code !== code);
+            updateCartTable();
+        }
+
+        function updateCartTable() {
+            const tbody = document.getElementById('cart-body');
+            tbody.innerHTML = "";
+            let total = 0;
+            cart.forEach(item => {
+                const subtotalItem = item.price * item.qty;
+                total += subtotalItem;
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${item.code}</td>
+                        <td>${item.name}</td>
+                        <td>S/ ${item.price.toFixed(2)}</td>
+                        <td>${item.qty}</td>
+                        <td>S/ ${subtotalItem.toFixed(2)}</td>
+                        <td><button style="color:red; cursor:pointer;" onclick="removeFromCart('${item.code}')">X</button></td>
+                    </tr>`;
+            });
+            const subtotalNeto = total / 1.18;
+            const igv = total - subtotalNeto;
+            document.getElementById('lbl-subtotal').innerText = subtotalNeto.toFixed(2);
+            document.getElementById('lbl-igv').innerText = igv.toFixed(2);
+            document.getElementById('lbl-total').innerText = total.toFixed(2);
+        }
+
+        function finalizarVenta() {
+            if(cart.length === 0) { alert("Carrito vacío"); return; }
+            if(confirm("¿Procesar venta?")) {
+                cart.forEach(cartItem => {
+                    const product = inventory.find(p => p.code === cartItem.code);
+                    if(product) product.stock -= cartItem.qty;
+                });
+                alert("Venta exitosa. Ticket generado.");
+                limpiarCarrito();
+            }
+        }
+
+        function limpiarCarrito() {
+            cart = [];
+            updateCartTable();
+            document.getElementById('search-results').innerText = "";
+        }
+
+        function renderInventory() {
+            const tbody = document.getElementById('inventory-body');
+            const filter = document.getElementById('inv-search').value.toLowerCase();
+            tbody.innerHTML = "";
+
+            inventory.forEach(p => {
+                if(p.name.toLowerCase().includes(filter) || p.code.toLowerCase().includes(filter)) {
+                    const lowStockClass = p.stock < 10 ? 'low-stock' : '';
+                    tbody.innerHTML += `
+                        <tr class="${lowStockClass}">
+                            <td>${p.code}</td>
+                            <td>${p.name}</td>
+                            <td>S/ ${p.price.toFixed(2)}</td>
+                            <td>${p.stock}</td>
+                            <td>
+                                <button class="btn-delete" onclick="deleteProduct('${p.code}')">Eliminar</button>
+                            </td>
+                        </tr>`;
+                }
+            });
+        }
+    </script>
+</body>
+</html>
